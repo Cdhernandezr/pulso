@@ -1,0 +1,25 @@
+# Protección frente a paquetes comprometidos. Se aplica a todo el que instale este proyecto.
+
+# No instalar versiones con menos de 7 días (en minutos), tampoco las indirectas. La mayoría de
+# los paquetes maliciosos se detectan y retiran pocos días después de publicarse.
+# Si urge un parche de seguridad: añade el paquete a minimumReleaseAgeExclude y quítalo después.
+minimumReleaseAge: 10080
+
+# Solo estos paquetes pueden ejecutar código al instalarse. Si otro lo intenta, la instalación falla.
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+strictDepBuilds: true
+
+# Guardar versiones exactas ("1.2.3"), no rangos ("^1.2.3").
+savePrefix: ""
+
+# Las dependencias indirectas solo pueden venir del registro de npm, no de un repositorio o una URL.
+blockExoticSubdeps: true
+
+# Rechazar una versión publicada con menos garantías de origen que las anteriores: es la señal
+# típica de una cuenta de mantenedor robada.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Revisada el 2026-12-22: publicada en 2024 por su mantenedor habitual, sin scripts ni avisos.
+  - undici-types@6.21.0

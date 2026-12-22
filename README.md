@@ -33,6 +33,12 @@ cd app;  pnpm test; pnpm test:e2e   # test:e2e usa el Edge que trae Windows
 cd data; .venv\Scripts\python -m pytest
 ```
 
+## Dependencias seguras
+
+`app/pnpm-workspace.yaml` protege frente a paquetes de npm comprometidos: rechaza versiones con menos de 7 días, guarda versiones exactas y solo permite ejecutar código al instalar a los paquetes de una lista. Para que se cumpla, instala siempre con `pnpm`, no con `npm`.
+
+pnpm 10 aplica la antigüedad al **elegir** versiones, pero no revisa las que ya vienen en `pnpm-lock.yaml`. Si alguien propone cambios en ese archivo, revísalos antes de aceptarlos.
+
 ## Carpetas
 
 | Carpeta | Contenido |
