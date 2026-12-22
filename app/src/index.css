@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@theme {
+  --color-noche: #071a1f;
+  --color-agua: #0f6f78;
+  --color-niebla: #a9c4c6;
+}
+
+body {
+  @apply bg-noche text-white antialiased;
+}

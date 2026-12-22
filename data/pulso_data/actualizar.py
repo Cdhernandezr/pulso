@@ -1,0 +1,86 @@
+"""Órdenes de actualización.
+
+    python -m pulso_data.actualizar historico   XM (desde 2000)      -> archivo Parquet
+    python -m pulso_data.actualizar cargar      archivo Parquet      -> API de Pulso
+    python -m pulso_data.actualizar diario      XM (últimos 35 días) -> API de Pulso
+
+`cargar` y `diario` leen PULSO_API_URL y PULSO_INGEST_TOKEN del entorno.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pandas as pd
+
+from . import xm
+
+HISTORICO = Path(__file__).resolve().parents[1] / "historico" / "grid_daily.parquet"
+COLOMBIA = timezone(timedelta(hours=-5))  # Colombia no usa horario de verano
+FILAS_POR_LOTE = 500
+# XM corrige valores ya publicados, así que cada día se vuelve a pedir el último mes.
+DIAS_RECIENTES = 35
+
+
+def hoy() -> date:
+    return datetime.now(COLOMBIA).date()
+
+
+def a_filas(df: pd.DataFrame) -> list[dict[str, Any]]:
+    """JSON no admite NaN: los huecos viajan como null."""
+    return [
+        {"date": fecha, **{c: None if pd.isna(v) else float(v) for c, v in fila.items()}}
+        for fecha, fila in df.to_dict("index").items()
+    ]
+
+
+def enviar(diarios: list[dict[str, Any]], horarios: list[dict[str, Any]]) -> None:
+    try:
+        url, token = os.environ["PULSO_API_URL"], os.environ["PULSO_INGEST_TOKEN"]
+    except KeyError as falta:
+        sys.exit(f"Falta la variable de entorno {falta}")
+    lotes = [
+        {clave: filas[i : i + FILAS_POR_LOTE]}
+        for clave, filas in (("daily", diarios), ("hourly", horarios))
+        for i in range(0, len(filas), FILAS_POR_LOTE)
+    ]
+    cabeceras = {"Authorization": f"Bearer {token}"}
+    with httpx.Client(timeout=60, headers=cabeceras) as cliente:
+        for lote in lotes:
+            try:
+                r = cliente.post(f"{url.rstrip('/')}/api/internal/grid", json=lote)
+            except httpx.TransportError as error:
+                sys.exit(f"No se pudo conectar con {url}: {error}")
+            if r.is_error:
+                sys.exit(f"La API respondió {r.status_code}: {r.text[:500]}")
+    print(f"Enviadas {len(diarios)} filas diarias y {len(horarios)} horarias")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Actualiza los datos de Pulso")
+    p.add_argument("orden", choices=["historico", "cargar", "diario"])
+    orden = p.parse_args().orden
+
+    if orden == "historico":
+        df = xm.descargar_diarios(xm.INICIO_HISTORICO, hoy())
+        HISTORICO.parent.mkdir(exist_ok=True)
+        df.to_parquet(HISTORICO)
+        print(f"{len(df)} días, de {df.index[0]} a {df.index[-1]} -> {HISTORICO}")
+    elif orden == "cargar":
+        enviar(a_filas(pd.read_parquet(HISTORICO)), [])
+    else:
+        desde = hoy() - timedelta(days=DIAS_RECIENTES)
+        df = xm.descargar_diarios(desde, hoy())
+        if df["reservoir_pct"].dropna().empty:
+            sys.exit("XM no devolvió niveles de embalse recientes; no se envía nada")
+        enviar(a_filas(df), xm.descargar_precio_horario(desde, hoy()))
+
+
+if __name__ == "__main__":
+    main()

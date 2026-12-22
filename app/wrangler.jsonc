@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pulso",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-22",
+  "upload_source_maps": true,
+  "observability": { "enabled": true },
+  "assets": {
+    // Las rutas desconocidas devuelven index.html: las resuelve React en el navegador.
+    "not_found_handling": "single-page-application",
+    // Las de la API pasan siempre por el Worker.
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pulso",
+      // Marcador para desarrollo local. Se cambia por el id que da `wrangler d1 create pulso`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // La clave se define con `wrangler secret put INGEST_TOKEN`; en local, en .dev.vars.
+  "secrets": { "required": ["INGEST_TOKEN"] }
+}

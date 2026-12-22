@@ -1,0 +1,29 @@
+name: Actualizar datos de XM
+
+on:
+  schedule:
+    # 12:17 UTC = 7:17 a. m. en Colombia. Fuera de la hora en punto, cuando GitHub va más cargado.
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: actualizar-datos
+
+jobs:
+  diario:
+    # Hasta que exista la web publicada no hay a dónde enviar los datos.
+    if: vars.PULSO_API_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: data } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: data/pyproject.toml }
+      - run: pip install -e .
+      - run: python -m pulso_data.actualizar diario
+        env:
+          PULSO_API_URL: ${{ vars.PULSO_API_URL }}
+          PULSO_INGEST_TOKEN: ${{ secrets.PULSO_INGEST_TOKEN }}
