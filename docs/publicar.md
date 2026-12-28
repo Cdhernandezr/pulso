@@ -9,7 +9,7 @@ pnpm exec wrangler login              # abre el navegador para autorizar
 pnpm exec wrangler d1 create pulso    # muestra un database_id
 ```
 
-Copia ese `database_id` en `wrangler.jsonc`, en lugar de los ceros. No es secreto.
+Copia ese `database_id` en `wrangler.jsonc`, en lugar del que ya aparece (es el de la instancia original). No es secreto.
 
 ```powershell
 pnpm db:remote                                  # crea las tablas
@@ -36,4 +36,4 @@ En el repositorio de GitHub, **Settings → Secrets and variables → Actions**:
 - pestaña *Variables*: `PULSO_API_URL`
 - pestaña *Secrets*: `PULSO_INGEST_TOKEN`
 
-Después, en **Actions → Actualizar datos de XM → Run workflow**, comprueba que funciona. A partir de ahí corre sola cada mañana. En repositorios públicos, GitHub desactiva las tareas programadas tras 60 días sin actividad; se reactivan desde esa misma pantalla.
+Después, en **Actions → Actualizar datos de XM → Run workflow**, comprueba que funciona. A partir de ahí corre sola una vez al día. Está programada para las 7:17 a. m. de Colombia, pero GitHub puede retrasarla: entre el 24 y el 27 de diciembre de 2026 arrancó entre las 12:43 y la 1:50 p. m. En repositorios públicos, GitHub desactiva las tareas programadas tras 60 días sin actividad; se reactivan desde esa misma pantalla.

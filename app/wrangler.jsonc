@@ -15,8 +15,8 @@
     {
       "binding": "DB",
       "database_name": "pulso",
-      // Marcador para desarrollo local. Se cambia por el id que da `wrangler d1 create pulso`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // No es secreto. Para montar tu propia copia, cámbialo por el que da `wrangler d1 create pulso`.
+      "database_id": "a22e1866-046a-4c21-bcbb-1b834350004a",
       "migrations_dir": "migrations"
     }
   ],

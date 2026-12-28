@@ -48,6 +48,6 @@ pnpm 10 aplica la antigüedad al **elegir** versiones, pero no revisa las que ya
 | `app/shared` | Tipos que comparten la web y la API |
 | `app/migrations` | Esquema de la base de datos D1 |
 | `data` | Descarga y limpieza de los datos de XM |
-| `docs` | Explicación de cada fase y [cómo publicar](docs/publicar.md) |
+| `docs` | Explicación de cada fase, [por qué este stack](docs/decisiones-tecnicas.md) y [cómo publicar](docs/publicar.md) |
 
 Los datos son de [XM](https://www.xm.com.co), operador del sistema. Pulso es un proyecto independiente.
