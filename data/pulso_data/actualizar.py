@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 import pandas as pd
 
-from . import xm
+from . import calidad, xm
 from .resumen import resumir
 
 HISTORICO = Path(__file__).resolve().parents[1] / "historico" / "grid_daily.parquet"
@@ -89,12 +89,17 @@ def main() -> None:
     else:
         historico = pd.read_parquet(HISTORICO)
         df = xm.descargar_diarios(desde_cuando(historico), hoy())
+        inicio = hoy() - timedelta(days=DIAS_RECIENTES)
+        horario = xm.descargar_precio_horario(inicio, hoy())
         # Mira solo lo reciente: con meses de datos, unos niveles viejos ocultarían el fallo.
-        if df.loc[df.index >= str(hoy() - timedelta(days=DIAS_RECIENTES)), "reservoir_pct"].dropna().empty:
-            sys.exit("XM no devolvió niveles de embalse recientes; no se envía nada")
-        horario = xm.descargar_precio_horario(hoy() - timedelta(days=DIAS_RECIENTES), hoy())
+        problemas = calidad.revisar(df[df.index >= str(inicio)], horario, hoy())
+        calidad.informar(problemas)
+        if any(p.grave for p in problemas):
+            sys.exit("Hay datos que no pueden ser ciertos: no se envía nada y la web conserva los anteriores")
         # Lo recién descargado manda; el archivo solo rellena lo anterior.
         enviar(a_filas(df), horario, resumir(df.combine_first(historico)))
+        if problemas:
+            sys.exit("Los datos se enviaron, pero conviene revisar los avisos")
 
 
 if __name__ == "__main__":

@@ -46,3 +46,11 @@ pnpm run deploy
 ```
 
 Si la versión cambia lo que muestra la web, ejecuta después **Actions → Actualizar datos de XM → Run workflow**. Hasta que termine, la web puede avisar de que no hay datos.
+
+## 5. Si la tarea diaria queda en rojo
+
+GitHub suele mandar un correo cuando una tarea programada falla; depende de tus ajustes de notificaciones. Abre la tarea en **Actions** y mira el apartado **Control de calidad**:
+
+- **Aviso:** los datos ya se publicaron. Compara el valor con la [página de XM](https://www.xm.com.co). Si es cierto, no hay que hacer nada.
+- **Grave:** no se publicó nada y la web muestra lo anterior. Suele bastar con esperar a que XM corrija el dato. Si el cambio es real, ajusta el límite en `data/pulso_data/calidad.py`.
+- **Sin ese apartado:** falló otra cosa, como la conexión con XM. Vuelve a ejecutarla con **Re-run jobs**.

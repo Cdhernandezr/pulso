@@ -18,6 +18,7 @@ Estas condiciones deciden casi todo:
 | Base de datos | Cloudflare D1 | Admite escrituras constantes gratis | Fuerte |
 | API | Workers + Hono | Sin servidor, junto a la base de datos | Fuerte |
 | Datos y modelos | Python | Los modelos de la fase 5 | Fuerte |
+| Flujo de datos | pandas + GitHub Actions, sin Spark, Kafka ni Airflow | El volumen cabe miles de veces en un computador | Fuerte |
 | Pronóstico | LightGBM | Pocos datos y rangos de incertidumbre | Media: debe ganarles a métodos simples |
 | Lenguaje web y API | TypeScript | Un solo contrato entre las dos partes | Fuerte |
 | Validación | Zod | Los datos de fuera no son confiables | Fuerte |
@@ -59,6 +60,45 @@ Para la descarga diaria, **Python no es imprescindible**: TypeScript también po
 
 Se ejecuta en GitHub Actions porque es un trabajo de minutos, una vez al día, y no cabe en los 10 ms de un Worker.
 **Lo que sacrificamos:** el proyecto tiene dos lenguajes, y la hora de ejecución no es exacta.
+
+### Por qué no Spark, Kafka ni Airflow
+
+Son las tres herramientas que más se asocian con la ingeniería de datos. Cada una resuelve un problema concreto, y Pulso no tiene ninguno de los tres. Lo medimos el 29 de diciembre de 2026:
+
+| Herramienta | Qué problema resuelve | Lo que tiene Pulso | Cuándo la usaría |
+|---|---|---|---|
+| **Spark** | Los datos no caben en un computador: reparte el trabajo entre varios | 26 años de XM ocupan **0,6 MB** y el resumen tarda **0,1 s** | Con cientos de millones de filas por consulta |
+| **Kafka** | Muchos programas producen y leen mensajes a la vez, y hay que poder releerlos | 30 nodos enviarían **un mensaje cada 2 segundos**, a un solo lector | Con miles de nodos y varios sistemas leyendo lo mismo |
+| **Airflow** | Muchas tareas que dependen unas de otras y hay que repetir por partes | **Dos tareas**, una diaria y una semanal, que no dependen entre sí | Con decenas de tareas encadenadas |
+
+**¿Y cuando lleguen los medidores?** Es la objeción justa, así que la probamos con datos inventados. Treinta nodos midiendo cada minuto durante un año dan 15,8 millones de filas. pandas calculó el promedio, el mínimo y el máximo de cada día y nodo en **1,4 segundos**, con 110 MB de memoria.
+
+**Lo que costarían**
+
+- Airflow necesita, como mínimo, un planificador, un servidor, un procesador de tareas y una base de datos siempre encendidos.
+- Kafka es un servidor o un grupo de ellos, también siempre encendidos.
+- Spark puede correr en un solo computador, pero ahí sumaría complejidad sin que haga falta su ventaja, que es repartir el trabajo.
+
+Eso rompe la primera condición del proyecto: costo cero y sin servidor que mantener.
+
+**Lo que sacrificamos.** GitHub Actions no garantiza la hora, no encadena bien muchas tareas y no tiene un panel con la historia de cada dato. Y quien busque empleo verá esas herramientas en muchas ofertas: conviene aprenderlas, pero en un proyecto que las necesite.
+
+**Las ideas sí las usamos**, porque no dependen de la herramienta: cargas que se pueden repetir sin duplicar, transacciones, reposición de días perdidos, control de calidad y pruebas.
+
+### Control de calidad
+
+Está en `data/pulso_data/calidad.py` y corre cada día antes de publicar. Distingue dos casos:
+
+| | Ejemplo | Qué hace |
+|---|---|---|
+| **Grave:** no puede ser cierto | El nivel cambia más de 5 puntos en un día | No envía nada; la web conserva lo anterior |
+| **Aviso:** es raro o falta | El precio se duplica de un día para otro | Lo envía, pero la tarea queda en rojo para que GitHub avise |
+
+**Por qué no bloquear lo raro.** El 30 de septiembre de 2024 el precio pasó de $914 a $2.499, y era cierto. Un control que lo hubiera ocultado habría fallado justo el día más importante.
+
+**De dónde salen los límites.** De la historia: desde 2003 el nivel nunca cambió más de 3,5 puntos en un día. Al repetir 4.333 días, desde 2015, no hubo ningún bloqueo falso. Hubo 10 saltos de precio que habrían avisado, menos de uno por año. Los atrasos no se pudieron probar así, porque XM no guarda cuándo publicó cada dato: esos límites (4 días para el agua y 7 para el precio) son una estimación.
+
+**Lo que no puede ver.** Si la tarea deja de correr, no hay quien avise. Por eso la portada también dice cuántos días tiene el dato cuando pasa de 4.
 
 ### LightGBM
 
@@ -126,5 +166,6 @@ Límites consultados el 28 de diciembre de 2026; pueden cambiar.
 - Cloudflare: [precios de D1](https://developers.cloudflare.com/d1/platform/pricing/), [límites de D1](https://developers.cloudflare.com/d1/platform/limits/), [límites de Workers](https://developers.cloudflare.com/workers/platform/limits/) y [precios de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/)
 - Neon: [planes](https://neon.com/docs/introduction/plans)
 - ESP32: [muestreo continuo en ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/adc_continuous.html), [ADC en Arduino](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html), [estado de Arduino 3 en PlatformIO](https://community.platformio.org/t/esp32-arduino-core-3-x-and-platformio-status/42008), [ADC en MicroPython](https://docs.micropython.org/en/latest/esp32/quickref.html) y [ATM90E32 en ESPHome](https://esphome.io/components/sensor/atm90e32/)
+- Spark: [cómo reparte el trabajo](https://spark.apache.org/docs/latest/cluster-overview.html) y [cuándo pandas no basta](https://spark.apache.org/pandas-on-spark/). Kafka: [introducción](https://kafka.apache.org/intro/). Airflow: [componentes](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/overview.html)
 - LightGBM: [parámetros](https://lightgbm.readthedocs.io/en/latest/Parameters.html)
 - Días de historia y precios: `data/historico/grid_daily.parquet`. Peso de la web: compilación del 22 de diciembre.

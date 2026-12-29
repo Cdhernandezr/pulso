@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import type { Resumen } from "../../shared/resumen";
 import { Encabezado } from "../Encabezado";
 import { Embalse } from "../escena/Embalse";
-import { decimal, fechaLarga, frenteAHaceUnAnio, frenteALoNormal, pct, pesos } from "../formato";
+import { decimal, diasDesde, fechaLarga, frenteAHaceUnAnio, frenteALoNormal, pct, pesos } from "../formato";
 import { useVisible } from "../useVisible";
 
 const MARCAS = [75, 50, 25];
+/** XM suele publicar el nivel al día siguiente. Más allá de esto, algo se detuvo. */
+const DIAS_VIGENTE = 4;
 
 export function Portada({ datos }: { datos: Resumen }) {
   return (
@@ -35,7 +37,8 @@ export function Portada({ datos }: { datos: Resumen }) {
 
 function Nivel({ datos }: { datos: Resumen }) {
   const { nivel, normal, haceUnaSemana } = datos;
-  const semana = haceUnaSemana - nivel;
+  const semana = Math.round((haceUnaSemana - nivel) * 10) / 10;
+  const dias = diasDesde(datos.fecha);
   return (
     <section className="relative h-[max(680px,min(100svh,860px))] overflow-hidden bg-cielo">
       <Embalse nivel={nivel} />
@@ -61,7 +64,10 @@ function Nivel({ datos }: { datos: Resumen }) {
             de su capacidad útil.{" "}
             {semana === 0 ? "Igual que hace una semana." : `${semana > 0 ? "Bajó" : "Subió"} ${decimal(Math.abs(semana))} puntos en una semana.`}
           </p>
-          <p className="mt-3 text-base">Dato del {fechaLarga(datos.fecha)}</p>
+          <p className="mt-3 text-base">
+            Dato del {fechaLarga(datos.fecha)}
+            {dias > DIAS_VIGENTE && <strong className="mt-1 block">Tiene {dias} días: el nivel de hoy puede ser distinto.</strong>}
+          </p>
         </div>
       </div>
     </section>

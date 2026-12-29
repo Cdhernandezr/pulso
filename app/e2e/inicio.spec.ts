@@ -98,6 +98,17 @@ test("quien pide menos movimiento no descarga la escena 3D", async ({ page }) =>
   expect(pedidos.filter((u) => u.includes("embalse3d"))).toEqual([]);
 });
 
+for (const [hoy, dias] of [["2026-12-31T12:00:00-05:00", 0], ["2027-01-06T23:30:00-05:00", 10]] as const) {
+  test(`el ${hoy.slice(0, 10)} ${dias ? `avisa de que el dato tiene ${dias} días` : "no avisa de atraso"}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(hoy));
+    await responder(page);
+    await page.goto("/");
+    await expect(page.getByText("Dato del 27 de diciembre de 2026")).toBeVisible();
+    await expect(page.getByText(/Tiene \d+ días/)).toHaveCount(dias ? 1 : 0);
+    if (dias) await expect(page.getByText(`Tiene ${dias} días`)).toBeVisible();
+  });
+}
+
 test("avisa si no hay datos", async ({ page }) => {
   await page.route(RESUMEN, (ruta) => ruta.fulfill({ status: 500 }));
   await page.goto("/");

@@ -27,6 +27,13 @@ def test_compara_solo_con_anios_completos():
     assert (r["nivel"], r["normal"], r["p10"], r["p90"]) == (60.0, 50.0, 50.0, 60.0)
 
 
+def test_el_cambio_semanal_no_arrastra_el_redondeo():
+    df = historia("2026-12-28")
+    df.loc["2026-12-21", "reservoir_pct"], df.loc["2026-12-28", "reservoir_pct"] = 0.72446, 0.70787
+    r = resumir(df)
+    assert round(r["haceUnaSemana"] - r["nivel"], 1) == 1.7  # con 72,4 y 70,8 saldría 1,6
+
+
 def test_el_primero_de_enero_la_grafica_sigue_completa():
     r = resumir(historia("2027-01-01"))
     assert len(r["estacional"]) == 53

@@ -9,6 +9,12 @@ export const fechaLarga = (fecha: string) =>
     new Date(`${fecha}T00:00:00Z`),
   );
 
+/** Días completos entre una fecha y hoy, según el calendario de Colombia. */
+export function diasDesde(fecha: string): number {
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+  return Math.round((Date.parse(hoy) - Date.parse(fecha)) / 86_400_000);
+}
+
 /** Para valores que ya vienen en porcentaje: 71.1 -> "71,1 %". */
 export const pct = (valor: number, decimales = 1) => `${numero(decimales).format(valor)}\u00a0%`;
 export const decimal = (valor: number) => numero(1).format(valor);

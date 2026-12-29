@@ -57,11 +57,12 @@ def resumir(diario: pd.DataFrame) -> dict[str, Any]:
     meses = df.resample("MS").mean()
     return {
         "fecha": f"{hoy:%Y-%m-%d}",
-        "nivel": estacional[-1][4],
+        # Con dos decimales, para que la web pueda restarlos sin arrastrar el redondeo.
+        "nivel": round(float(nivel.iloc[-1]) * 100, 2),
         "normal": normal,
         "p10": p10,
         "p90": p90,
-        "haceUnaSemana": round(float(nivel.asof(hoy - pd.Timedelta(days=7))) * 100, 1),
+        "haceUnaSemana": round(float(nivel.asof(hoy - pd.Timedelta(days=7))) * 100, 2),
         "referencia": {"desde": int(historia.index[0].year), "hasta": int(historia.index[-1].year)},
         "aportes": {"fecha": f"{aportes.index[-1]:%Y-%m-%d}", "valor": round(float(aportes.iloc[-1]) * 100, 1)},
         "precio": {
