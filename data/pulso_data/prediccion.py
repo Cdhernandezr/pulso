@@ -1,6 +1,7 @@
 """Predicción del precio de bolsa a 1 semana, 1 mes, 3 meses y 6 meses. Es un experimento.
 
-    python -m pulso_data.prediccion     prueba el modelo con años pasados y predice desde hoy
+    python -m pulso_data.prediccion              prueba el modelo con años pasados y predice desde hoy
+    python -m pulso_data.prediccion --registrar  además guarda el pronóstico para juzgarlo después
 
 La regla que sostiene todo: para cada fecha se usa solo lo que ya estaba publicado ese día.
 `tests/test_prediccion.py` lo comprueba borrando el futuro y viendo que nada cambia.
@@ -8,8 +9,10 @@ La regla que sostiene todo: para cada fecha se usa solo lo que ya estaba publica
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -17,9 +20,11 @@ import numpy as np
 import pandas as pd
 
 from . import xm
-from .actualizar import HISTORICO, desde_cuando, hoy
+from .actualizar import DIAS_RECIENTES, HISTORICO, desde_cuando, hoy
 
 CACHE = Path(__file__).resolve().parents[1] / ".cache"
+PROGRAMADO = HISTORICO.with_name("costo_programado.parquet")
+REGISTRO = HISTORICO.with_name("pronosticos.csv")
 NOAA = "https://www.cpc.ncep.noaa.gov"
 FUENTES = {
     "oceano.txt": f"{NOAA}/data/indices/sstoi.indices",
@@ -40,6 +45,16 @@ FACTORES = [
     "nivel", "cambio", "rios15", "rios90", "reserva",  # agua
     "nino", "giro", "calor", "nino_previsto",  # océano Pacífico
 ]
+# Lo que ya ofrecieron las empresas para hoy. A más de una semana no mejora la predicción.
+OFERTAS = ["programado_hoy", "programado_3d"]
+# La regla de emergencia que la CREG activó el 5 de septiembre de 2026 vence, a más tardar, este día.
+FIN_REGLA = pd.Timestamp(2027, 5, 31)
+# Sin emergencia, el precio queda entre 1,1 y 1,4 veces lo programado. En las de 2024 y 2026 pasó de ahí.
+RAZON_NORMAL = 1.4
+
+
+def factores(plazo: str) -> list[str]:
+    return FACTORES + OFERTAS if plazo == "1 semana" else FACTORES
 
 
 def descargar_fuentes() -> dict[str, str]:
@@ -127,6 +142,12 @@ def preparar(diario: pd.DataFrame, oceano: pd.DataFrame, ipc: pd.Series, plazo: 
     for dias in (7, 30, 90):
         t[f"p{dias}"] = precio.rolling(dias, min_periods=dias * 2 // 3).mean()
     t["vol"] = precio.diff().rolling(30, min_periods=20).std()
+    # Lo programado suele quedar algo por debajo del precio final: se suma la diferencia habitual.
+    # Solo de los últimos 14 días, porque una regla nueva de la CREG la cambia de un día para otro.
+    programado = np.log(d["programado"] / ipc.reindex(d.index) * ipc[pd.Timestamp(2026, 7, 1)])
+    habitual = (precio - programado.shift(RETRASO_PRECIO)).rolling(14, min_periods=7).median()
+    t["programado_hoy"] = programado + habitual - t["p7"]
+    t["programado_3d"] = programado.rolling(3, min_periods=2).mean() + habitual - t["p7"]
     t["nivel"] = nivel - _normal(d["reservoir_pct"])
     t["cambio"] = t["nivel"].diff(30)
     t["rios15"] = agua["inflow_pct"].rolling(15, min_periods=10).mean()
@@ -162,15 +183,15 @@ def _predecir(tabla: pd.DataFrame, corte: pd.Timestamp, nuevos: pd.DataFrame, co
     return nuevos["p7"].values + np.c_[np.ones(len(x)), x] @ b
 
 
-def probar(tabla: pd.DataFrame, desde: int = 2014) -> pd.DataFrame:
+def probar(tabla: pd.DataFrame, cols: list[str], desde: int = 2014) -> pd.DataFrame:
     """Repite la historia: el día 1 de cada mes predice con un modelo entrenado hasta ese año."""
-    casos = tabla[(tabla.index.day == 1) & (tabla.index.year >= desde)].dropna(subset=[*FACTORES, "objetivo"])
+    casos = tabla[(tabla.index.day == 1) & (tabla.index.year >= desde)].dropna(subset=[*cols, "objetivo"])
     partes = []
     for anio, c in casos.groupby(casos.index.year):
         corte = pd.Timestamp(anio, 1, 1)
         partes.append(
             c[["objetivo", "conocido", "p7", "p30"]].assign(
-                modelo=_predecir(tabla, corte, c, FACTORES + EPOCA),
+                modelo=_predecir(tabla, corte, c, cols + EPOCA),
                 solo_precio=_predecir(tabla, corte, c, ["p7", "p30", "p90", *EPOCA]),
             )
         )
@@ -179,6 +200,8 @@ def probar(tabla: pd.DataFrame, desde: int = 2014) -> pd.DataFrame:
 
 def error_pct(r: pd.DataFrame, columna: str) -> float:
     """Error medio: 50 significa equivocarse, en promedio, por un factor de 1,5."""
+    if r[columna].isna().any():
+        raise ValueError(f"Hay casos sin predicción en «{columna}»; el error saldría mejor de lo que es")
     return 100 * float(np.exp((r["objetivo"] - r[columna]).abs().mean()) - 1)
 
 
@@ -197,34 +220,84 @@ def cobertura(r: pd.DataFrame, desde: int) -> float:
     return 100 * float(np.mean(aciertos))
 
 
+def leer_programado() -> pd.Series:
+    """El archivo guardado más lo reciente. Si no hay archivo, lo crea."""
+    if not PROGRAMADO.exists():
+        xm.descargar_costo_programado(date(2002, 12, 1), hoy()).to_frame().to_parquet(PROGRAMADO)
+    guardado = pd.read_parquet(PROGRAMADO)["programado"]
+    inicio = min(date.fromisoformat(guardado.index[-1]), hoy()) - timedelta(days=DIAS_RECIENTES)
+    return xm.descargar_costo_programado(inicio, hoy()).combine_first(guardado)
+
+
+def razon_reciente(diario: pd.DataFrame) -> float:
+    """Cuántas veces lo programado costó el precio final en los últimos 14 días con dato."""
+    return float((diario["price_cop_kwh"] / diario["programado"]).dropna().tail(14).median())
+
+
+def registrar(nuevos: pd.DataFrame) -> None:
+    """Agrega los pronósticos. Uno ya guardado nunca se cambia: si no, la prueba no valdría."""
+    todo = pd.concat([pd.read_csv(REGISTRO), nuevos]) if REGISTRO.exists() else nuevos
+    todo.drop_duplicates(["hecho", "plazo"], keep="first").to_csv(REGISTRO, index=False, lineterminator="\n")
+
+
+def revisar(registro: pd.DataFrame, precio: pd.Series) -> pd.DataFrame:
+    """Compara con la realidad los pronósticos cuyo periodo ya terminó."""
+    precio = precio.dropna()
+    r = registro[registro["hasta"] <= precio.index[-1]].copy()
+    r["real"] = [precio[a:b].mean() for a, b in zip(r["desde"], r["hasta"])]
+    for c in ("pronostico", "como_la_ultima_semana"):
+        r[f"error_{c}"] = 100 * (np.exp(np.abs(np.log(r["real"] / r[c]))) - 1)
+    r["en_rango"] = r["real"].between(r["bajo"], r["alto"])
+    return r
+
+
 def main() -> None:
+    p = argparse.ArgumentParser(description="Predicción experimental del precio de bolsa")
+    p.add_argument("--registrar", action="store_true", help="guarda el pronóstico de hoy")
+    guardar = p.parse_args().registrar
+
     textos = descargar_fuentes()
     oceano, ipc = leer_oceano(textos["oceano.txt"], textos["calor.txt"]), leer_ipc(textos["ipc.json"])
     historico = pd.read_parquet(HISTORICO)
     diario = xm.descargar_diarios(desde_cuando(historico), hoy()).combine_first(historico)
+    diario = diario.join(leer_programado(), how="outer")[diario.index[0]:]
 
     print("Error medio al predecir 2022-2026, años que no se usaron para elegir el modelo")
     print(f"{'plazo':10}{'casos':>6}{'como el último mes':>20}{'como la última semana':>23}{'solo precio':>13}{'modelo':>8}{'rango 80 %':>12}")
-    pronosticos = []
+    pronosticos, filas = [], []
     for plazo, (inicio, fin) in PLAZOS.items():
         tabla = preparar(diario, oceano, ipc, plazo)
-        r = probar(tabla)
+        cols = factores(plazo)
+        r = probar(tabla, cols)
         f = r[r.index.year >= 2022]
         acierto = cobertura(r, 2022)
         e = [error_pct(f, c) for c in ("p30", "p7", "solo_precio", "modelo")]
         print(f"{plazo:10}{len(f):6}{e[0]:19.0f}%{e[1]:22.0f}%{e[2]:12.0f}%{e[3]:7.0f}%{acierto:11.0f}%")
 
-        ahora = tabla.dropna(subset=FACTORES).iloc[[-1]]
+        ahora = tabla.dropna(subset=cols).iloc[[-1]]
         dia = ahora.index[0]
-        centro = float(_predecir(tabla, dia + pd.Timedelta(days=1), ahora, FACTORES + EPOCA)[0])
+        centro = float(_predecir(tabla, dia + pd.Timedelta(days=1), ahora, cols + EPOCA)[0])
         bajo, alto = rango((r["objetivo"] - r["modelo"]).values, centro)
         # De pesos de julio de 2026 a los del periodo que se predice.
         a, b = dia + pd.Timedelta(days=inicio), dia + pd.Timedelta(days=fin)
         pesos = ipc[a + pd.Timedelta(days=(fin - inicio) // 2)] / ipc[pd.Timestamp(2026, 7, 1)]
-        v = [round(float(np.exp(x) * pesos) / 10) * 10 for x in (centro, bajo, alto)]
-        pronosticos.append(f"{plazo:10}{a:%Y-%m-%d} a {b:%Y-%m-%d}   ${v[0]:,}   entre ${v[1]:,} y ${v[2]:,} (rangos así acertaron el {acierto:.0f} %)")
+        v = [round(float(np.exp(x) * pesos) / 10) * 10 for x in (centro, bajo, alto, float(ahora["p7"].iloc[0]))]
+        filas.append([dia.date(), plazo, a.date(), b.date(), *v])
+        aviso = "  OJO: la regla de emergencia puede haber terminado" if b > FIN_REGLA else ""
+        pronosticos.append(f"{plazo:10}{a:%Y-%m-%d} a {b:%Y-%m-%d}   ${v[0]:,}   entre ${v[1]:,} y ${v[2]:,} (rangos así acertaron el {acierto:.0f} %){aviso}")
     print(f"\nPronóstico hecho con datos hasta {dia:%Y-%m-%d}, en pesos por kWh")
     print("\n".join(pronosticos))
+    if (razon := razon_reciente(diario)) > RAZON_NORMAL:
+        print(f"OJO: el precio es {razon:.1f} veces lo programado; lo normal es hasta {RAZON_NORMAL}. Las reglas del mercado cambiaron.")
+    if guardar:
+        columnas = ["hecho", "plazo", "desde", "hasta", "pronostico", "bajo", "alto", "como_la_ultima_semana"]
+        registrar(pd.DataFrame(filas, columns=columnas))
+        print(f"\nGuardado en {REGISTRO}")
+    if REGISTRO.exists():
+        juzgados = revisar(pd.read_csv(REGISTRO), diario["price_cop_kwh"])
+        if len(juzgados):
+            print("\nPronósticos guardados que ya se pueden juzgar (error medio en %, y proporción dentro del rango)")
+            print(juzgados.groupby("plazo", sort=False)[["error_pronostico", "error_como_la_ultima_semana", "en_rango"]].mean().round(2))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,32 @@
+name: Guardar el pronóstico semanal
+
+on:
+  schedule:
+    # Lunes, 13:23 UTC = 8:23 a. m. en Colombia.
+    - cron: "23 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write # guarda una línea por plazo en data/historico/pronosticos.csv
+
+concurrency: guardar-pronostico
+
+jobs:
+  semanal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: data } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: data/pyproject.toml }
+      - run: pip install -e .
+      - run: python -m pulso_data.prediccion --registrar
+      - name: Guardar en el repositorio
+        run: |
+          git add historico/pronosticos.csv
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Pronóstico semanal"
+          git push

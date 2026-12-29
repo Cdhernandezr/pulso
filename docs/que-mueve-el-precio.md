@@ -76,7 +76,7 @@ Se eligió con los años 2014-2021 y se probó con 2022-2026, comparándolo con 
 
 | A cuánto tiempo | Error de la apuesta simple | Error del modelo | Mejora |
 |---|---|---|---|
-| 1 semana | 28 % | 29 % | Ninguna |
+| 1 semana | 28 % | 20 % | 26 % (entre 12 y 39) |
 | 1 mes | 35 % | 32 % | 9 % (entre 0 y 17) |
 | 3 meses | 81 % | 63 % | 17 % (entre 10 y 25) |
 | 6 meses | 108 % | 80 % | 19 % (entre 2 y 33) |
@@ -91,7 +91,7 @@ Un error del 63 % significa equivocarse, en promedio, por un factor de 1,63.
 
 **Qué no ayudó**
 
-- **Las ofertas de cada planta.** Creíamos que serían la clave. Pero XM las publica con un mes de retraso, y el precio de la última semana ya las refleja.
+- **Las ofertas detalladas de cada planta.** XM las publica con un mes de retraso, y el precio de la última semana ya las refleja. Sirve un resumen que sale el mismo día (siguiente sección).
 - **Modelos más complejos** (bosques de árboles y refuerzo de gradiente). Empatan con una regresión lineal, que además se puede explicar.
 
 **Cuál es el techo.** Le dimos al modelo el agua que *realmente* trajeron los ríos después, algo imposible en la práctica. El error a 3 meses solo bajó de 63 % a 53 %. El resto depende de lo que decidan las empresas y la CREG.
@@ -100,6 +100,55 @@ Un error del 63 % significa equivocarse, en promedio, por un factor de 1,63.
 
 - **Los rangos son demasiado confiados.** Prometen acertar el 80 % y aciertan entre el 56 % y el 71 %. Usar solo los errores recientes no lo arregló.
 - **Decir solo «alto» o «bajo»** (más o menos de $600) tampoco ayuda a 6 meses: acierta el 65 %, y decir siempre «bajo» acierta el 63 %. A 3 meses, 72 % frente a 65 %.
+
+## Las decisiones de las empresas y de la CREG
+
+### Las empresas
+
+Cada día las empresas dicen a qué precio venderán la energía del día siguiente. Esto es lo que se puede saber:
+
+| Dato de XM | Cuándo sale | ¿Mejora la predicción? |
+|---|---|---|
+| Costo del despacho programado (`CostMargDesp`), que resume las ofertas | El mismo día | **Sí, a 1 semana:** el error baja de 29 % a 20 % |
+| Oferta de cada planta | Un mes después | No |
+| Energía ya vendida en contratos | Unos 5 días después | No. Parecía ayudar a 3 y 6 meses en 2014-2021, pero falló en 2022-2026 |
+| Combustible que queman las térmicas | Unos 3 días después | No |
+
+A más de una semana no hay mejora: las empresas cambian sus ofertas cada día, y las de hoy dicen poco sobre las de marzo.
+
+### La CREG
+
+La CREG decide cuándo intervenir, pero sigue una fórmula pública. La [Resolución 101 127 de 2026](https://gestornormativo.creg.gov.co/gestor/entorno/docs/resolucion_creg_101-127_2026.htm) declara **alerta** si se cumplen tres condiciones a la vez:
+
+1. El embalse está por debajo de una curva de referencia.
+2. El precio superó el «precio de escasez» menos de 4 de los últimos 7 días.
+3. Las térmicas generan menos de lo que pide la curva.
+
+Con la alerta, la CREG decide si activa la emergencia. La activó el [5 de septiembre](https://gestornormativo.creg.gov.co/gestor/entorno/docs/circular_creg_0343_2026.htm). Mientras dure, las plantas con embalse grande deben ofertar según su nivel: caro si está bajo, barato si está lleno. En los datos se nota: en 13 de las 15 plantas que revisamos, la oferta subió cuando bajó el embalse.
+
+La emergencia termina cuando el embalse supere la curva o cuando la CREG lo decida. La resolución rige, a más tardar, hasta el **31 de mayo de 2027**.
+
+**Una señal que delata la intervención.** Sin emergencia, el precio queda entre 1,1 y 1,4 veces lo programado:
+
+| Mes | Precio ÷ programado |
+|---|---|
+| Agosto de 2024 | 1,2 |
+| Octubre y noviembre de 2024 (emergencia) | 1,4 y 1,6 |
+| Agosto de 2026 | 1,1 |
+| Septiembre a diciembre de 2026 (emergencia) | 1,7 a 2,4 |
+
+El programa avisa cuando pasa de 1,4. Además, el modelo recalcula esta relación con los últimos 14 días, para adaptarse a una regla nueva.
+
+**Lo que no se puede**
+
+- **Aprender el efecto de una emergencia.** Solo hay dos, y movieron el precio en sentidos opuestos: en 2024 lo subieron y en 2026 lo bajaron.
+- **Anticipar cambios a la regla.** Según el gremio de las térmicas, en diciembre [ajustaron una variable que subió el precio y días después la redujeron](https://www.eltiempo.com/economia/sectores/si-no-llueve-en-abril-sera-dificil-evitar-un-racionamiento-andeg-advierte-que-colombia-sigue-al-filo-de-la-navaja-3611553). Con cada cambio, el modelo falla unas dos semanas: en diciembre se equivocó más (22 %) que la apuesta simple (14 %).
+- **Seguir la curva en automático.** XM la publica en su página, no en la API.
+
+### Cuidado con estos resultados
+
+- La memoria de 14 días se eligió después de ver diciembre de 2026. En 2014-2021 empata con la de 30 (13,8 % y 13,7 %), así que el cambio es razonable, pero la cifra de 20 % puede ser algo optimista. Con 60 días era 21 %.
+- En 2026 el modelo a 1 semana empata con la apuesta simple (21 %). La mejora viene de 2022 a 2025.
 
 ## Límites
 
@@ -111,13 +160,13 @@ Un error del 63 % significa equivocarse, en promedio, por un factor de 1,63.
 
 ## Qué sigue
 
-1. **Registrar un pronóstico cada semana y comparar con lo que pase.** Es la única prueba imposible de trucar.
+1. **Comparar los pronósticos guardados con lo que pase.** Están en `data/historico/pronosticos.csv` desde el 29 de diciembre de 2026. Una tarea semanal agregará uno cada lunes cuando se suba a GitHub. Es la única prueba imposible de trucar.
 2. **Corregir los rangos** hasta que acierten lo que prometen. Sin eso no deben llegar a la web.
 3. **Precios de futuros de energía (Derivex).** Reúnen lo que esperan las empresas. No encontramos una descarga pública del histórico; hay que pedirla.
 4. **Un pronóstico oficial de caudales**, que se acerque al techo medido arriba.
-5. **Escenarios de reglas:** qué pasaría si la CREG activa la emergencia. Hay muy pocos casos para que un modelo lo aprenda solo.
+5. **La curva de la CREG.** Copiarla de la página de XM para medir a cuánto está el embalse de salir de la emergencia.
 
-Para repetirlo, desde `data/`: `.venv\Scripts\python -m pulso_data.prediccion`. Falta cambiar la inflación anual del Banco Mundial por el IPC mensual del DANE.
+Para repetirlo, desde `data/`: `.venv\Scripts\python -m pulso_data.prediccion` (con `--registrar`, además guarda el pronóstico). Falta cambiar la inflación anual del Banco Mundial por el IPC mensual del DANE.
 
 ## Fuentes
 

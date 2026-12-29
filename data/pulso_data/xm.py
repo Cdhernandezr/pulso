@@ -118,6 +118,20 @@ def descargar_diarios(inicio: date, fin: date, hilos: int = 8) -> pd.DataFrame:
     return limpiar(df)
 
 
+def descargar_costo_programado(inicio: date, fin: date, hilos: int = 6) -> pd.Series:
+    """Costo medio diario del despacho que XM programa con las ofertas de las empresas.
+
+    Las ofertas de cada planta salen con un mes de retraso; este resumen sale el mismo día.
+    """
+    with httpx.Client(timeout=60) as cliente, ThreadPoolExecutor(hilos) as grupo:
+        respuestas = grupo.map(
+            lambda v: leer_horarios(_consultar(cliente, "hourly", "CostMargDesp", *v)), ventanas(inicio, fin)
+        )
+        filas = pd.DataFrame([f for r in respuestas for f in r], columns=["date", "hour", "price_cop_kwh"])
+    diario = filas.groupby("date")["price_cop_kwh"].mean().rename("programado")
+    return diario[diario > 0]
+
+
 def descargar_precio_horario(inicio: date, fin: date) -> list[dict[str, Any]]:
     with httpx.Client(timeout=60) as cliente:
         return [
