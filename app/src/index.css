@@ -1,11 +1,57 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Archivo";
+  src: url("/fuentes/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme {
-  --color-noche: #071a1f;
+  --font-sans: "Archivo", Arial, sans-serif;
+  --color-tinta: #0b2a30;
+  --color-cielo: #d8ecec;
   --color-agua: #0f6f78;
-  --color-niebla: #a9c4c6;
+  --color-hondo: #083742;
+  --color-arena: #f0dfbd;
+  --color-cauce: #d9bf8d;
+  --color-nivel: #007f9c;
+  --color-rio: #2f6fd6;
+  --color-energia: #c4520c;
+  --color-energia-clara: #f5a25a;
 }
 
 body {
-  @apply bg-noche text-white antialiased;
+  @apply bg-white text-[17px] leading-normal text-tinta antialiased;
+}
+
+@utility titulo {
+  @apply text-[clamp(28px,3.6vw,46px)] leading-[1.08] font-[750] tracking-[-0.012em] text-balance;
+}
+@utility ancho {
+  @apply mx-auto w-full max-w-[1240px] px-[clamp(18px,4vw,40px)];
+}
+
+/* Solo transform y opacity donde se puede: el navegador los mueve sin volver a pintar la página. */
+@keyframes subir { from { transform: translateY(40%); } }
+@keyframes oleaje { to { transform: translateX(-50%); } }
+@keyframes correr { to { stroke-dashoffset: -150; } }
+@keyframes corriente { to { transform: translateY(80px); } }
+@keyframes onda { to { transform: translateX(-146px); } }
+
+.sube { animation: subir 1.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.oleaje { animation: oleaje 14s linear infinite; }
+.electrones { stroke-dasharray: 0 150; animation: correr 2.4s linear infinite; }
+.corriente { animation: corriente 2.6s linear infinite; }
+.onda { animation: onda 1.6s linear infinite; }
+.pausa, .pausa * { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* El navegador no calcula las secciones de más abajo hasta que el lector se acerca. */
+@utility lejana {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 640px;
 }

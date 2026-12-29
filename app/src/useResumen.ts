@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
-import type { UltimosDatos } from "../shared/api";
+import type { Resumen } from "../shared/resumen";
 
-type Estado = { tipo: "cargando" } | { tipo: "error" } | { tipo: "listo"; datos: UltimosDatos };
+export type Estado = { tipo: "cargando" } | { tipo: "error" } | { tipo: "listo"; datos: Resumen };
 
-export function useUltimosDatos(): Estado {
+export function useResumen(): Estado {
   const [estado, setEstado] = useState<Estado>({ tipo: "cargando" });
-
   useEffect(() => {
     const control = new AbortController();
-    fetch("/api/grid/latest", { signal: control.signal })
+    fetch("/api/resumen", { signal: control.signal })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<UltimosDatos>;
+        return r.json() as Promise<Resumen>;
       })
       .then((datos) => setEstado({ tipo: "listo", datos }))
       .catch(() => {
@@ -19,6 +18,5 @@ export function useUltimosDatos(): Estado {
       });
     return () => control.abort();
   }, []);
-
   return estado;
 }

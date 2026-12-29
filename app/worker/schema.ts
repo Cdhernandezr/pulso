@@ -15,6 +15,12 @@ export const gridDaily = sqliteTable("grid_daily", {
   demandKwh: real("demand_kwh"),
 });
 
+/** Lo que muestra la web, ya calculado. Una sola fila que se reemplaza cada día. */
+export const summary = sqliteTable("summary", {
+  id: integer("id").primaryKey().notNull(),
+  body: text("body").notNull(),
+});
+
 /** Precio de bolsa por hora (0 a 23, hora de Colombia). Solo se guarda lo reciente. */
 export const priceHourly = sqliteTable(
   "price_hourly",

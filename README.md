@@ -2,7 +2,7 @@
 
 Pulso muestra los dos extremos del sistema eléctrico colombiano: **el río** (embalses, caudal de los ríos y precio de la energía, con datos públicos de XM) y **el enchufe** (tensión, frecuencia y apagones medidos con un ESP32).
 
-**Estado:** fase 1 de 6. La web muestra el último nivel de embalses. Aún no hay nodos ESP32 ni pronósticos.
+**Estado:** fase 2 de 6. La web muestra el nivel de los embalses, el agua de los ríos y el precio en bolsa desde 2003. Aún no hay nodos ESP32 ni pronósticos.
 
 ## Probarlo en tu computador
 
@@ -23,7 +23,7 @@ python -m venv .venv
 $env:PULSO_API_URL = "http://localhost:5173"
 $env:PULSO_INGEST_TOKEN = "el mismo valor de .dev.vars"
 .venv\Scripts\python -m pulso_data.actualizar cargar   # histórico desde 2000
-.venv\Scripts\python -m pulso_data.actualizar diario   # últimos 35 días
+.venv\Scripts\python -m pulso_data.actualizar diario   # lo que falta hasta hoy
 ```
 
 ## Pruebas
@@ -47,7 +47,7 @@ pnpm 10 aplica la antigüedad al **elegir** versiones, pero no revisa las que ya
 | `app/worker` | API en Cloudflare Workers |
 | `app/shared` | Tipos que comparten la web y la API |
 | `app/migrations` | Esquema de la base de datos D1 |
-| `data` | Descarga y limpieza de los datos de XM |
-| `docs` | Explicación de cada fase, [por qué este stack](docs/decisiones-tecnicas.md) y [cómo publicar](docs/publicar.md) |
+| `data` | Descarga, limpieza y resumen diario de los datos de XM |
+| `docs` | Explicación de cada fase, [por qué este stack](docs/decisiones-tecnicas.md), [qué mueve el precio](docs/que-mueve-el-precio.md) y [cómo publicar](docs/publicar.md) |
 
 Los datos son de [XM](https://www.xm.com.co), operador del sistema. Pulso es un proyecto independiente.

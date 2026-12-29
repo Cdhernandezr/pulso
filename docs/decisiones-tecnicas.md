@@ -21,7 +21,7 @@ Estas condiciones deciden casi todo:
 | Pronóstico | LightGBM | Pocos datos y rangos de incertidumbre | Media: debe ganarles a métodos simples |
 | Lenguaje web y API | TypeScript | Un solo contrato entre las dos partes | Fuerte |
 | Validación | Zod | Los datos de fuera no son confiables | Fuerte |
-| Web | React + Vite | Escena 3D y datos en vivo con un mismo estado | Media: Svelte también serviría |
+| Web | React + Vite | Varias páginas y datos en vivo con un mismo estado | Media: Svelte también serviría |
 | Tiempo real | Durable Object + WebSocket | Gasta menos peticiones con muchos visitantes | Media: se decide en la fase 3 |
 | Consultas | Drizzle | Tipos en las lecturas | Débil hoy |
 | Estilos | Tailwind | Comodidad | Preferencia |
@@ -75,9 +75,9 @@ Por eso la regla del proyecto es compararlo con métodos simples, como repetir e
 
 **Zod.** TypeScript desaparece al ejecutar el programa: no puede revisar lo que llega por la red. Zod sí, y por eso rechaza un embalse al `72.4` cuando esperamos `0.724`.
 
-**React.** Para la pantalla de hoy, tres cifras, **React sobra**: la web descarga 69 KB comprimidos de JavaScript y sin él serían muchos menos. Se justifica con lo que viene: seis páginas, datos en vivo y una escena 3D donde el agua, el número y la gráfica deben moverse con el mismo dato. React Three Fiber permite describir esa escena con los mismos componentes y estado que el resto.
+**React.** Para la pantalla de hoy, tres cifras, **React sobra**: la web descarga 69 KB comprimidos de JavaScript y sin él serían muchos menos. Se justifica con lo que viene: seis páginas y datos en vivo, donde el número, la tabla y varias gráficas deben moverse con el mismo dato. La escena 3D no cuenta como razón: está escrita en WebGL directo y funcionaría igual sin React.
 
-Svelte podría hacer lo mismo con Threlte y pesaría menos. No hay una superioridad técnica clara de React aquí; lo mantenemos porque la ventaja de Svelte no compensa reescribir. La escena 3D se cargará aparte para no castigar a los celulares modestos.
+Svelte podría hacer lo mismo y pesaría menos. No hay una superioridad técnica clara de React aquí; lo mantenemos porque la ventaja de Svelte no compensa reescribir. La escena 3D se carga aparte para no castigar a los celulares modestos.
 
 **Vite.** Produce archivos estáticos, que Cloudflare sirve gratis, y su complemento de Cloudflare ejecuta la API en local con el mismo motor que en producción. Si en la fase 6 queremos que Google encuentre una página por municipio, **Astro sería mejor**.
 

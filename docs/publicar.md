@@ -37,3 +37,12 @@ En el repositorio de GitHub, **Settings → Secrets and variables → Actions**:
 - pestaña *Secrets*: `PULSO_INGEST_TOKEN`
 
 Después, en **Actions → Actualizar datos de XM → Run workflow**, comprueba que funciona. A partir de ahí corre sola una vez al día. Está programada para las 7:17 a. m. de Colombia, pero GitHub puede retrasarla: entre el 24 y el 27 de diciembre de 2026 arrancó entre las 12:43 y la 1:50 p. m. En repositorios públicos, GitHub desactiva las tareas programadas tras 60 días sin actividad; se reactivan desde esa misma pantalla.
+
+## 4. Publicar una versión nueva
+
+```powershell
+pnpm db:remote      # solo hace algo si hay cambios en las tablas
+pnpm run deploy
+```
+
+Si la versión cambia lo que muestra la web, ejecuta después **Actions → Actualizar datos de XM → Run workflow**. Hasta que termine, la web puede avisar de que no hay datos.

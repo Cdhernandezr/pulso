@@ -2,9 +2,9 @@
 
     python -m pulso_data.actualizar historico   XM (desde 2000)      -> archivo Parquet
     python -m pulso_data.actualizar cargar      archivo Parquet      -> API de Pulso
-    python -m pulso_data.actualizar diario      XM (últimos 35 días) -> API de Pulso
+    python -m pulso_data.actualizar diario      XM (lo reciente)     -> API de Pulso
 
-`cargar` y `diario` leen PULSO_API_URL y PULSO_INGEST_TOKEN del entorno.
+`cargar` y `diario` también envían el resumen que muestra la web. Leen PULSO_API_URL y PULSO_INGEST_TOKEN del entorno.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ import httpx
 import pandas as pd
 
 from . import xm
+from .resumen import resumir
 
 HISTORICO = Path(__file__).resolve().parents[1] / "historico" / "grid_daily.parquet"
 COLOMBIA = timezone(timedelta(hours=-5))  # Colombia no usa horario de verano
@@ -40,26 +41,36 @@ def a_filas(df: pd.DataFrame) -> list[dict[str, Any]]:
     ]
 
 
-def enviar(diarios: list[dict[str, Any]], horarios: list[dict[str, Any]]) -> None:
+def enviar(diarios: list[dict[str, Any]], horarios: list[dict[str, Any]], resumen: dict[str, Any]) -> None:
     try:
         url, token = os.environ["PULSO_API_URL"], os.environ["PULSO_INGEST_TOKEN"]
     except KeyError as falta:
         sys.exit(f"Falta la variable de entorno {falta}")
     lotes = [
-        {clave: filas[i : i + FILAS_POR_LOTE]}
+        ("grid", {clave: filas[i : i + FILAS_POR_LOTE]})
         for clave, filas in (("daily", diarios), ("hourly", horarios))
         for i in range(0, len(filas), FILAS_POR_LOTE)
     ]
+    # El resumen va al final: si algo falla antes, la web conserva el anterior.
+    lotes.append(("resumen", resumen))
     cabeceras = {"Authorization": f"Bearer {token}"}
     with httpx.Client(timeout=60, headers=cabeceras) as cliente:
-        for lote in lotes:
+        for ruta, lote in lotes:
             try:
-                r = cliente.post(f"{url.rstrip('/')}/api/internal/grid", json=lote)
+                r = cliente.post(f"{url.rstrip('/')}/api/internal/{ruta}", json=lote)
             except httpx.TransportError as error:
                 sys.exit(f"No se pudo conectar con {url}: {error}")
             if r.is_error:
                 sys.exit(f"La API respondió {r.status_code}: {r.text[:500]}")
-    print(f"Enviadas {len(diarios)} filas diarias y {len(horarios)} horarias")
+    print(f"Enviadas {len(diarios)} filas diarias y {len(horarios)} horarias, y el resumen del {resumen['fecha']}")
+
+
+def desde_cuando(historico: pd.DataFrame) -> date:
+    """El último mes o, si es más largo, todo lo que falta desde el archivo histórico.
+
+    Así el resumen no tiene huecos y, si la tarea diaria se detiene unos meses, se repone sola.
+    """
+    return min(date.fromisoformat(historico.index[-1]), hoy()) - timedelta(days=DIAS_RECIENTES)
 
 
 def main() -> None:
@@ -73,13 +84,17 @@ def main() -> None:
         df.to_parquet(HISTORICO)
         print(f"{len(df)} días, de {df.index[0]} a {df.index[-1]} -> {HISTORICO}")
     elif orden == "cargar":
-        enviar(a_filas(pd.read_parquet(HISTORICO)), [])
+        historico = pd.read_parquet(HISTORICO)
+        enviar(a_filas(historico), [], resumir(historico))
     else:
-        desde = hoy() - timedelta(days=DIAS_RECIENTES)
-        df = xm.descargar_diarios(desde, hoy())
-        if df["reservoir_pct"].dropna().empty:
+        historico = pd.read_parquet(HISTORICO)
+        df = xm.descargar_diarios(desde_cuando(historico), hoy())
+        # Mira solo lo reciente: con meses de datos, unos niveles viejos ocultarían el fallo.
+        if df.loc[df.index >= str(hoy() - timedelta(days=DIAS_RECIENTES)), "reservoir_pct"].dropna().empty:
             sys.exit("XM no devolvió niveles de embalse recientes; no se envía nada")
-        enviar(a_filas(df), xm.descargar_precio_horario(desde, hoy()))
+        horario = xm.descargar_precio_horario(hoy() - timedelta(days=DIAS_RECIENTES), hoy())
+        # Lo recién descargado manda; el archivo solo rellena lo anterior.
+        enviar(a_filas(df), horario, resumir(df.combine_first(historico)))
 
 
 if __name__ == "__main__":
