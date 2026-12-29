@@ -70,36 +70,54 @@ Queda cerca de un 40 %. Los mayores fallos, en pesos de 2026:
 
 ## ¿Se puede predecir?
 
-**En parte.** Explicar el pasado es más fácil que predecir. Probamos a predecir cada mes desde 2014 usando solo lo que se sabía entonces, y lo comparamos con la apuesta más simple: «costará lo mismo que hoy».
+**Algo, pero no con precisión.** El modelo está en `data/pulso_data/prediccion.py`. Para cada fecha usa solo lo ya publicado ese día, y una prueba automática lo comprueba borrando el futuro.
 
-| A cuánto tiempo | Error medio de «igual que hoy» | Error medio del modelo | Cuánto mejora |
+Se eligió con los años 2014-2021 y se probó con 2022-2026, comparándolo con la apuesta simple «costará como la última semana»:
+
+| A cuánto tiempo | Error de la apuesta simple | Error del modelo | Mejora |
 |---|---|---|---|
-| 1 mes | 33 % | 31 % | 6 % (entre 0 y 13) |
-| 3 meses | 67 % | 53 % | 17 % (entre 9 y 23) |
-| 6 meses | 91 % | 68 % | 20 % (entre 12 y 29) |
+| 1 semana | 28 % | 29 % | Ninguna |
+| 1 mes | 35 % | 32 % | 9 % (entre 0 y 17) |
+| 3 meses | 81 % | 63 % | 17 % (entre 10 y 25) |
+| 6 meses | 108 % | 80 % | 19 % (entre 2 y 33) |
 
-- **A un mes casi no hay ventaja.** El precio de hoy ya contiene casi todo lo que saben las empresas sobre el agua.
-- **A tres y seis meses sí hay ventaja, pero con errores de más del 50 %.** Sirve para decir «probablemente alto» o «probablemente bajo», no para dar una cifra.
-- **Añadir agua y El Niño aporta poco** frente a un modelo que solo mira el precio de hoy y la época del año.
-- Comparar con una apuesta simple es lo que recomienda la revisión de referencia sobre predicción de precios eléctricos [7].
+Un error del 63 % significa equivocarse, en promedio, por un factor de 1,63.
+
+**Qué ayudó**
+
+- **Usar la última semana** y no el último mes como punto de partida: a un mes, el error de la apuesta simple baja de 39 % a 35 %.
+- **La época del año.** El precio tiende a volver a lo habitual de cada temporada.
+- **Un pronóstico propio de El Niño**, hecho con la temperatura y el calor del océano. A tres meses acierta con una correlación de 0,87. En la prueba, agua y océano juntos bajan el error a 3 meses de 67 % a 63 %, y a 6 meses de 88 % a 80 %.
+
+**Qué no ayudó**
+
+- **Las ofertas de cada planta.** Creíamos que serían la clave. Pero XM las publica con un mes de retraso, y el precio de la última semana ya las refleja.
+- **Modelos más complejos** (bosques de árboles y refuerzo de gradiente). Empatan con una regresión lineal, que además se puede explicar.
+
+**Cuál es el techo.** Le dimos al modelo el agua que *realmente* trajeron los ríos después, algo imposible en la práctica. El error a 3 meses solo bajó de 63 % a 53 %. El resto depende de lo que decidan las empresas y la CREG.
+
+**Lo que todavía no sirve**
+
+- **Los rangos son demasiado confiados.** Prometen acertar el 80 % y aciertan entre el 56 % y el 71 %. Usar solo los errores recientes no lo arregló.
+- **Decir solo «alto» o «bajo»** (más o menos de $600) tampoco ayuda a 6 meses: acierta el 65 %, y decir siempre «bajo» acierta el 63 %. A 3 meses, 72 % frente a 65 %.
 
 ## Límites
 
 - **Relación no es causa.** Que dos cosas se muevan juntas no prueba que una provoque la otra.
 - **Son pocos episodios.** Hay 241 meses, pero solo unos cuantos El Niño fuertes.
 - **La inflación de 2026 está estimada** repitiendo la de 2025 (Banco Mundial). Hay que usar el IPC mensual del DANE.
-- **El índice ONI promedia tres meses y se publica después.** Sirve para explicar; para predecir habría que usar solo lo conocido en cada fecha. Noviembre y diciembre de 2026 repiten el último valor.
+- **El índice ONI promedia tres meses y se publica después.** Sirve para explicar, no para predecir. La predicción usa la temperatura mensual del océano y espera a que la NOAA la publique.
+- **El Niño actual es extremo.** El modelo ha visto muy pocos parecidos.
 
 ## Qué sigue
 
-Las causas anteriores dicen qué información le falta al modelo:
+1. **Registrar un pronóstico cada semana y comparar con lo que pase.** Es la única prueba imposible de trucar.
+2. **Corregir los rangos** hasta que acierten lo que prometen. Sin eso no deben llegar a la web.
+3. **Precios de futuros de energía (Derivex).** Reúnen lo que esperan las empresas. No encontramos una descarga pública del histórico; hay que pedirla.
+4. **Un pronóstico oficial de caudales**, que se acerque al techo medido arriba.
+5. **Escenarios de reglas:** qué pasaría si la CREG activa la emergencia. Hay muy pocos casos para que un modelo lo aprenda solo.
 
-1. **Las ofertas de cada empresa**, que XM publica por planta y por día. Es lo más cercano a la causa.
-2. **El estado de alerta de la CREG** y qué regla estaba vigente.
-3. **El pronóstico de El Niño, no el índice pasado.** Las empresas deciden mirando hacia adelante. Hay que guardar el pronóstico que existía en cada fecha.
-4. **Mostrar un rango o una probabilidad**, por ejemplo «7 de cada 10 posibilidades de que pase de $800», y publicar los aciertos y fallos.
-
-Antes hay que pasar estos cálculos al proyecto, con pruebas y el IPC mensual del DANE. Hoy son un ensayo aparte.
+Para repetirlo, desde `data/`: `.venv\Scripts\python -m pulso_data.prediccion`. Falta cambiar la inflación anual del Banco Mundial por el IPC mensual del DANE.
 
 ## Fuentes
 
