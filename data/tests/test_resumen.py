@@ -70,7 +70,7 @@ def test_sin_un_anio_completo_avisa():
 
 
 @pytest.mark.parametrize(
-    ("dia", "esperado"), [(date(2026, 12, 29), date(2026, 11, 16)), (date(2028, 1, 1), date(2026, 11, 16))]
+    ("dia", "esperado"), [(date(2026, 12, 29), date(2026, 8, 23)), (date(2028, 1, 1), date(2026, 8, 23))]
 )
 def test_pide_todo_lo_que_falta_desde_el_archivo(monkeypatch, dia, esperado):
     monkeypatch.setattr(actualizar, "hoy", lambda: dia)

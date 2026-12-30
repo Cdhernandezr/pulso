@@ -54,3 +54,16 @@ GitHub suele mandar un correo cuando una tarea programada falla; depende de tus 
 - **Aviso:** los datos ya se publicaron. Compara el valor con la [página de XM](https://www.xm.com.co). Si es cierto, no hay que hacer nada.
 - **Grave:** no se publicó nada y la web muestra lo anterior. Suele bastar con esperar a que XM corrija el dato. Si el cambio es real, ajusta el límite en `data/pulso_data/calidad.py`.
 - **Sin ese apartado:** falló otra cosa, como la conexión con XM. Vuelve a ejecutarla con **Re-run jobs**.
+
+## 6. Ver la bitácora de XM
+
+La tarea diaria guarda en la rama `datos` lo que XM publica y corrige. Para resumirla:
+
+```powershell
+git fetch origin datos
+git worktree add ..\pulso-datos origin/datos    # solo la primera vez
+cd data
+.venv\Scripts\python -m pulso_data.crudo ..\..\pulso-datos
+```
+
+Las veces siguientes, actualízala con `git -C ..\pulso-datos checkout origin/datos` después del `git fetch`. Con pocos días no dice mucho: espera al menos un mes.

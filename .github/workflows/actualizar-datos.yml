@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # guarda la bitácora de XM en la rama «datos»
 
 concurrency: actualizar-datos
 
@@ -23,7 +23,30 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11", cache: pip, cache-dependency-path: data/pyproject.toml }
       - run: pip install -e .
+      # La bitácora vive en su propia rama para no llenar de cambios diarios la del código.
+      - name: Abrir la bitácora
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/datos; then
+            git fetch --depth 1 origin datos
+            git worktree add -B datos crudo FETCH_HEAD
+          else
+            git worktree add --orphan -b datos crudo
+            echo "Lo que XM publicó y cuándo lo vimos. Lo explica data/pulso_data/crudo.py, en la rama main." > crudo/README.md
+          fi
       - run: python -m pulso_data.actualizar diario
         env:
+          PULSO_CRUDO: ${{ github.workspace }}/crudo
           PULSO_API_URL: ${{ vars.PULSO_API_URL }}
           PULSO_INGEST_TOKEN: ${{ secrets.PULSO_INGEST_TOKEN }}
+      - name: Guardar la bitácora
+        # También si el control de calidad detuvo la publicación: es cuando más falta hace.
+        if: ${{ !cancelled() }}
+        working-directory: crudo
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Datos de XM leídos el $(TZ=America/Bogota date +%F)"
+          git push origin datos

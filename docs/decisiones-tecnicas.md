@@ -100,6 +100,30 @@ Está en `data/pulso_data/calidad.py` y corre cada día antes de publicar. Disti
 
 **Lo que no puede ver.** Si la tarea deja de correr, no hay quien avise. Por eso la portada también dice cuántos días tiene el dato cuando pasa de 4.
 
+### Guardar lo que XM dijo, y cuándo
+
+XM corrige datos ya publicados y nuestra base los sobrescribe. Eso está bien para la web, que debe mostrar lo último, pero borra la historia. La bitácora (`data/pulso_data/crudo.py`) conserva cada versión.
+
+**El problema es real.** Comparamos una copia del 22 de diciembre de 2026 con lo que XM decía el 30. En ocho días cambió 33 precios (el que más, 3,9 %) y 25 valores de demanda. Los embalses y los ríos no cambiaron. Algunas correcciones eran del 1 de octubre, y la tarea diaria solo volvía a pedir desde mediados de noviembre: la web se habría quedado con esos precios viejos. Ahora pide cuatro meses.
+
+**Qué se guarda.** Una línea cuando aparece un dato o cuando cambia, con la hora en que lo vimos y el valor sin limpiar. Nunca se borra nada. Es una forma sencilla de lo que se llama datos *bitemporales*: cada dato tiene la fecha a la que se refiere y la fecha en que lo supimos.
+
+| Opción | Por qué sí o por qué no |
+|---|---|
+| **Solo los cambios, en CSV** | Ocupa poco, se lee sin programas especiales y muestra las correcciones directamente. **Elegida** |
+| La respuesta completa cada día | Es la copia más fiel, pero casi todo se repite. Las fechas viejas se pueden volver a pedir a XM; lo irrecuperable son las versiones |
+| Una tabla en D1 | Gastaría el límite gratuito que necesitarán los medidores |
+
+**Dónde.** En la rama `datos` del repositorio, separada del código: así no llena el historial de cambios diarios ni obliga a actualizar tu copia antes de cada subida.
+
+**Para qué sirve**
+
+- Reemplazar los límites de atraso estimados del control de calidad por atrasos medidos.
+- Comprobar algo que el pronóstico da por hecho: que el costo programado sale el mismo día.
+- Entrenar con lo que se sabía cada día, y no con valores corregidos después.
+
+**Lo que no ve.** Lee una vez al día, así que no distingue si un dato salió por la mañana o por la tarde. Tampoco ve correcciones de más de cuatro meses (35 días en las métricas por hora), ni lo que pasó antes de empezar.
+
 ### LightGBM
 
 Es un modelo de árboles de decisión, y es una **hipótesis por demostrar**, no una conclusión.

@@ -5,6 +5,7 @@
     python -m pulso_data.actualizar diario      XM (lo reciente)     -> API de Pulso
 
 `cargar` y `diario` también envían el resumen que muestra la web. Leen PULSO_API_URL y PULSO_INGEST_TOKEN del entorno.
+Si existe PULSO_CRUDO, `diario` guarda en esa carpeta lo que XM respondió (ver crudo.py).
 """
 
 from __future__ import annotations
@@ -19,14 +20,17 @@ from typing import Any
 import httpx
 import pandas as pd
 
-from . import calidad, xm
+from . import calidad, crudo, xm
 from .resumen import resumir
 
 HISTORICO = Path(__file__).resolve().parents[1] / "historico" / "grid_daily.parquet"
 COLOMBIA = timezone(timedelta(hours=-5))  # Colombia no usa horario de verano
 FILAS_POR_LOTE = 500
-# XM corrige valores ya publicados, así que cada día se vuelve a pedir el último mes.
+# Lo que se revisa y se guarda por horas.
 DIAS_RECIENTES = 35
+# XM corrige valores ya publicados: entre el 22 y el 30 de diciembre de 2026 cambió 33 precios,
+# algunos del 1 de octubre. Por eso cada día se vuelven a pedir cuatro meses.
+DIAS_CORRECCION = 120
 
 
 def hoy() -> date:
@@ -66,11 +70,24 @@ def enviar(diarios: list[dict[str, Any]], horarios: list[dict[str, Any]], resume
 
 
 def desde_cuando(historico: pd.DataFrame) -> date:
-    """El último mes o, si es más largo, todo lo que falta desde el archivo histórico.
+    """Los últimos cuatro meses o, si es más largo, todo lo que falta desde el archivo histórico.
 
     Así el resumen no tiene huecos y, si la tarea diaria se detiene unos meses, se repone sola.
     """
-    return min(date.fromisoformat(historico.index[-1]), hoy()) - timedelta(days=DIAS_RECIENTES)
+    return min(date.fromisoformat(historico.index[-1]), hoy()) - timedelta(days=DIAS_CORRECCION)
+
+
+def anotar_crudo(respuestas: xm.Crudo, inicio: date) -> None:
+    """Guarda en PULSO_CRUDO, si está definida, lo que XM respondió hoy."""
+    if not (carpeta := os.environ.get("PULSO_CRUDO")):
+        return
+    try:
+        # Solo lo usa el pronóstico: si falla, la web no debe quedarse sin datos.
+        xm.descargar_costo_programado(inicio, hoy(), crudo=respuestas)
+    except httpx.HTTPError as error:
+        print(f"Aviso: no se pudo leer el costo programado ({error})")
+    lineas = crudo.anotar(Path(carpeta), respuestas, datetime.now(COLOMBIA))
+    print(f"Bitácora de XM: {lineas} líneas nuevas")
 
 
 def main() -> None:
@@ -88,9 +105,12 @@ def main() -> None:
         enviar(a_filas(historico), [], resumir(historico))
     else:
         historico = pd.read_parquet(HISTORICO)
-        df = xm.descargar_diarios(desde_cuando(historico), hoy())
+        respuestas: xm.Crudo = []
+        df = xm.descargar_diarios(desde_cuando(historico), hoy(), crudo=respuestas)
         inicio = hoy() - timedelta(days=DIAS_RECIENTES)
-        horario = xm.descargar_precio_horario(inicio, hoy())
+        horario = xm.descargar_precio_horario(inicio, hoy(), crudo=respuestas)
+        # Antes del control de calidad: un dato imposible también hay que guardarlo para investigarlo.
+        anotar_crudo(respuestas, inicio)
         # Mira solo lo reciente: con meses de datos, unos niveles viejos ocultarían el fallo.
         problemas = calidad.revisar(df[df.index >= str(inicio)], horario, hoy())
         calidad.informar(problemas)

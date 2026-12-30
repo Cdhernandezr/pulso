@@ -87,8 +87,8 @@ def test_lo_grave_no_se_envia_y_lo_raro_si(sano, monkeypatch, nivel, se_envia):
     enviados = []
     monkeypatch.setattr(sys, "argv", ["actualizar", "diario"])
     monkeypatch.setattr(actualizar, "hoy", lambda: HOY)
-    monkeypatch.setattr(actualizar.xm, "descargar_diarios", lambda *_: df)
-    monkeypatch.setattr(actualizar.xm, "descargar_precio_horario", lambda *_: horario)
+    monkeypatch.setattr(actualizar.xm, "descargar_diarios", lambda *_, **__: df)
+    monkeypatch.setattr(actualizar.xm, "descargar_precio_horario", lambda *_, **__: horario)
     monkeypatch.setattr(actualizar, "enviar", lambda *a: enviados.append(a))
     with pytest.raises(SystemExit) as salida:
         actualizar.main()

@@ -105,37 +105,45 @@ def limpiar(df: pd.DataFrame) -> pd.DataFrame:
     return df.dropna(how="all")
 
 
-def descargar_diarios(inicio: date, fin: date, hilos: int = 8) -> pd.DataFrame:
-    """Una fila por día y una columna por métrica, con huecos donde XM aún no publica."""
+# Para guardar lo que XM respondió sin tocarlo: (nombre de la métrica, respuesta).
+Crudo = list[tuple[str, list[dict[str, Any]]]]
+
+
+def descargar_diarios(inicio: date, fin: date, hilos: int = 8, crudo: Crudo | None = None) -> pd.DataFrame:
+    """Una fila por día y una columna por métrica, con huecos donde XM aún no publica.
+
+    Si se pasa `crudo`, agrega ahí cada respuesta tal como llegó.
+    """
     tareas = [(m, a, b) for m in METRICAS_DIARIAS for a, b in ventanas(inicio, fin)]
     series: dict[str, dict[str, float]] = {c: {} for c in METRICAS_DIARIAS.values()}
     with httpx.Client(timeout=60) as cliente, ThreadPoolExecutor(hilos) as grupo:
         respuestas = grupo.map(lambda t: _consultar(cliente, "daily", *t), tareas)
         for (metrica, _, _), items in zip(tareas, respuestas):
             series[METRICAS_DIARIAS[metrica]].update(leer_diarios(items))
+            if crudo is not None:
+                crudo.append((metrica, items))
     df = pd.DataFrame(series, dtype="float64").sort_index()
     df.index.name = "date"
     return limpiar(df)
 
 
-def descargar_costo_programado(inicio: date, fin: date, hilos: int = 6) -> pd.Series:
+def descargar_costo_programado(inicio: date, fin: date, hilos: int = 6, crudo: Crudo | None = None) -> pd.Series:
     """Costo medio diario del despacho que XM programa con las ofertas de las empresas.
 
     Las ofertas de cada planta salen con un mes de retraso; este resumen sale el mismo día.
     """
     with httpx.Client(timeout=60) as cliente, ThreadPoolExecutor(hilos) as grupo:
-        respuestas = grupo.map(
-            lambda v: leer_horarios(_consultar(cliente, "hourly", "CostMargDesp", *v)), ventanas(inicio, fin)
-        )
-        filas = pd.DataFrame([f for r in respuestas for f in r], columns=["date", "hour", "price_cop_kwh"])
+        respuestas = list(grupo.map(lambda v: _consultar(cliente, "hourly", "CostMargDesp", *v), ventanas(inicio, fin)))
+    if crudo is not None:
+        crudo.extend(("CostMargDesp", items) for items in respuestas)
+    filas = pd.DataFrame([f for r in respuestas for f in leer_horarios(r)], columns=["date", "hour", "price_cop_kwh"])
     diario = filas.groupby("date")["price_cop_kwh"].mean().rename("programado")
     return diario[diario > 0]
 
 
-def descargar_precio_horario(inicio: date, fin: date) -> list[dict[str, Any]]:
+def descargar_precio_horario(inicio: date, fin: date, crudo: Crudo | None = None) -> list[dict[str, Any]]:
     with httpx.Client(timeout=60) as cliente:
-        return [
-            fila
-            for a, b in ventanas(inicio, fin)
-            for fila in leer_horarios(_consultar(cliente, "hourly", "PrecBolsNaci", a, b))
-        ]
+        respuestas = [_consultar(cliente, "hourly", "PrecBolsNaci", a, b) for a, b in ventanas(inicio, fin)]
+    if crudo is not None:
+        crudo.extend(("PrecBolsNaci", items) for items in respuestas)
+    return [fila for items in respuestas for fila in leer_horarios(items)]
